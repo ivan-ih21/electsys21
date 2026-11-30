@@ -6,7 +6,7 @@
 \alias{electsys21-package}
 \title{electsys21: Voting Methods for Ranked, Rated and Approval Ballots}
 \description{
-Implements a range of voting methods and electoral systems for determining election winners, including the D21 Method, First-Past-The-Post, Two-round Runoff, Instant Runoff, the Borda Count, Approval Voting, Majority Judgment and the Condorcet Method. The functions accept several ballot formats - ranking, cardinal utilities, approvals and scores - with automatic detection of the input type, configurable tie-breaking and tidy summaries of the results.
+Implements a range of voting methods and electoral systems for determining election winners, including the D21 method with and without minus votes (Janecek, \url{https://www.ih21.org/en/d21-janecek-method}), first-past-the-post, two-round runoff, instant runoff, the Borda count, approval voting, majority judgement and the Condorcet method. The functions accept several ballot formats - ranking, cardinal utilities, approvals and scores - with automatic detection of the input type, configurable tie-breaking and tidy summaries of the results.
 }
 \seealso{
 Useful links:

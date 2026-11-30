@@ -334,41 +334,25 @@ summary.tworound_result <- function(object, digits = 1, ...) {
 .tworound_pretty_print <- function(x, digits = 1, title = "Two-Round System") {
 
   #-----------------------------------------------------------------------------
-  # Internal round table printer (fptp style)
-  .print_round_table <- function(df, n_valid, digits, candidate_width, table_width,
-                                 separator_line, marked_names = character(0), mark_label = "Winner") {
+  # Round table cells (fptp style)
+  round_cells <- function(df, n_valid, marked_names) {
     if (is.null(df) || nrow(df) == 0) {
-      cat(" No valid votes.\n")
-      return(invisible(NULL))
+      return(list(body = matrix(character(0), ncol = 6L), footer = NULL))
     }
-
-    candidate <- df$candidate
-    votes <- df$vote
-    percentage <- df$percentage
-    rank <- df$rank
-    is_marked <- candidate %in% marked_names
-
-    # Table header
-    header_fmt <- sprintf(" %%3s  %%-%ds  %%10s  %%-11s  %%6s  %%-9s\n", candidate_width)
-    cat(sprintf(header_fmt, "#", "Candidate", "Votes", "%", "Rank", mark_label))
-    cat(separator_line, "\n", sep = "")
-
-    # Table rows
-    row_fmt <- sprintf(" %%3d  %%-%ds  %%10d  %%-11s  %%6d  %%-9s\n", candidate_width)
-    pct_chr <- paste0(format(round(percentage, digits), nsmall = digits), "%")
-    for (i in seq_along(candidate)) {
-      mark <- if (is_marked[i]) "  X  " else ""
-      cat(sprintf(row_fmt, i, candidate[i], votes[i], pct_chr[i],
-                  rank[i], mark))
-    }
-    cat(separator_line, "\n", sep = "")
-
-    # Total row
-    total_fmt <- sprintf("      %%-%ds  %%10d  %%-11s\n", candidate_width)
-    total_pct <- paste0(format(round(sum(percentage), digits), nsmall = digits), "%")
-    cat(sprintf(total_fmt, "TOTAL", n_valid, total_pct))
-
-    invisible(NULL)
+    candidate <- as.character(df$candidate)
+    idx <- seq_len(.complete_rows(candidate, df$vote, df$percentage, df$rank))
+    body <- cbind(
+      as.character(idx),
+      candidate[idx],
+      .fmt_int(df$vote[idx]),
+      .fmt_pct(df$percentage[idx], digits),
+      .fmt_int(df$rank[idx]),
+      .winner_mark(candidate[idx] %in% marked_names)
+    )
+    footer <- matrix(c("", "TOTAL", .fmt_int(n_valid),
+                       .fmt_pct(sum(df$percentage), digits), "", ""),
+                     nrow = 1L)
+    list(body = body, footer = footer)
   }
   #-----------------------------------------------------------------------------
 
@@ -381,66 +365,64 @@ summary.tworound_result <- function(object, digits = 1, ...) {
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Calculate dynamic width based on info line
-  info_line <- sprintf(" Votes: %d/%d valid  \u2502  Candidates: %d  \u2502  Type: %s  \u2502  Ties: %s  \u2502  Runoff: %s",
-                       n_valid_r1, n_total, n_cand, x$method$type, x$method$ties,
-                       ifelse(has_r2, "yes", "no"))
-  info_width <- nchar(info_line)
-
-  table_width <- max(71, info_width + 2)
-  candidate_width <- 20 + (table_width - 71)
-
-  header_line <- strrep("\u2550", table_width)
-  separator_line <- strrep("\u2500", table_width)
+  # Settings
+  settings <- list(
+    Votes      = sprintf("%d/%d valid", n_valid_r1, n_total),
+    Candidates = n_cand,
+    Type       = x$method$type,
+    Ties       = x$method$ties,
+    Runoff     = if (has_r2) "yes" else "no"
+  )
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Header
-  cat("\n")
-  cat(header_line, "\n", sep = "")
-  cat(" ", title, "\n", sep = "")
-  cat(header_line, "\n", sep = "")
-
-  # Info line
-  cat(info_line, "\n")
-  cat(separator_line, "\n", sep = "")
-  #-----------------------------------------------------------------------------
-
-  #-----------------------------------------------------------------------------
-  # Round 1
-  cat(" Round 1", if (!has_r2) " (decisive)" else "", "\n", sep = "")
-  cat(separator_line, "\n", sep = "")
-
+  # Round cells
   finalists_names <- if (!is.null(x$finalists)) x$finalists else character(0)
-
-  if (has_r2) {
-    .print_round_table(x$round1$summary, n_valid_r1, digits, candidate_width,
-                       table_width, separator_line, marked_names = finalists_names,
-                       mark_label = "Finalist")
+  r1 <- round_cells(x$round1$summary, n_valid_r1,
+                    if (has_r2) finalists_names else x$winners)
+  show_r2 <- has_r2 && !is.null(x$round2)
+  r2 <- if (show_r2) {
+    round_cells(x$round2$summary, x$round2$n_valid, x$winners)
   } else {
-    .print_round_table(x$round1$summary, n_valid_r1, digits, candidate_width,
-                       table_width, separator_line, marked_names = x$winners,
-                       mark_label = "Winner")
+    NULL
   }
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Round 2
-  if (has_r2 && !is.null(x$round2)) {
-    cat("\n")
-    cat(separator_line, "\n", sep = "")
-    cat(" Round 2  |  Finalists: ", paste(x$finalists, collapse = ", "), "\n", sep = "")
-    cat(separator_line, "\n", sep = "")
+  # Sections share column widths so that both rounds line up
+  header_r1 <- c("#", "Candidate", "Votes", "%", "Rank",
+                 if (has_r2) "Finalist" else "Winner")
+  header_r2 <- c("#", "Candidate", "Votes", "%", "Rank", "Winner")
+  align     <- c("r", "l", "r", "r", "r", "l")
+  widths    <- .table_widths(header_r1, r1$body, r1$footer,
+                             r2$body, r2$footer)
+  if (show_r2) widths <- pmax(widths, .table_widths(header_r2))
 
-    .print_round_table(x$round2$summary, x$round2$n_valid, digits, candidate_width,
-                       table_width, separator_line, marked_names = x$winners,
-                       mark_label = "Winner")
+  sections <- list(table_section(
+    header  = header_r1, body = r1$body, align = align, footer = r1$footer,
+    widths  = widths,
+    caption = paste0("Round 1", if (!has_r2) " (decisive)" else ""),
+    empty   = "No valid votes."
+  ))
+  if (show_r2) {
+    sections[[2L]] <- table_section(
+      header  = header_r2, body = r2$body, align = align, footer = r2$footer,
+      widths  = widths,
+      caption = paste0("Round 2  |  Finalists: ",
+                       paste(x$finalists, collapse = ", ")),
+      empty   = "No valid votes."
+    )
   }
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Winner announcement
-  cat("\nWinner(s): ", paste(x$winners, collapse = ", "), "\n\n", sep = "")
+  # Render
+  print_result_frame(
+    title    = title,
+    settings = settings,
+    sections = sections,
+    closing  = paste0("Winner(s): ", paste(x$winners, collapse = ", "))
+  )
   #-----------------------------------------------------------------------------
 }
 ################################################################################

@@ -374,23 +374,25 @@ summary.irv_result <- function(object, digits = 1, ...) {
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Info line
-  info_line <- sprintf(" Voters: %d/%d valid  \u2502  Candidates: %d  \u2502  Rounds: %d  \u2502  Type: %s  \u2502  Majority: %.2f  \u2502  Ties: %s  \u2502  Elim ties: %s",
-                       n_valid, n_total, n_cand, n_rounds,
-                       x$method$type, x$method$majority,
-                       x$method$ties, x$method$elim_ties)
+  # Settings
+  settings <- list(
+    Voters      = sprintf("%d/%d valid", n_valid, n_total),
+    Candidates  = n_cand,
+    Rounds      = n_rounds,
+    Type        = x$method$type,
+    Majority    = sprintf("%.2f", x$method$majority),
+    Ties        = x$method$ties,
+    `Elim ties` = x$method$elim_ties
+  )
+  closing <- paste0("Winner(s): ", paste(x$winners, collapse = ", "))
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
   # Empty-result short-circuit
   if (n_rounds == 0L) {
-    table_width <- max(60L, nchar(info_line) + 2)
-    cat("\n", strrep("\u2550", table_width), "\n ", title, "\n",
-        strrep("\u2550", table_width), "\n",
-        info_line, "\n",
-        strrep("\u2500", table_width), "\n",
-        " No valid votes.\n",
-        "\nWinner(s): ", paste(x$winners, collapse = ", "), "\n\n", sep = "")
+    empty <- table_section(header = "", body = character(0), align = "l",
+                           empty = "No valid votes.")
+    print_result_frame(title, settings, list(empty), closing = closing)
     return(invisible(NULL))
   }
   #-----------------------------------------------------------------------------
@@ -408,107 +410,51 @@ summary.irv_result <- function(object, digits = 1, ...) {
 
   #-----------------------------------------------------------------------------
   # Pre-format text cells
-  cnt_cells       <- format(counts_mat, trim = TRUE)
-  active_cells    <- format(active_row, trim = TRUE)
-  exhausted_cells <- format(exhausted_row, trim = TRUE)
-  pct_cells       <- matrix(paste0(format(round(pct_mat, digits), nsmall = digits), "%"),
-                            nrow = n_cand_rows, ncol = n_rounds)
-  elim_cells      <- vapply(elim_round, function(e) {
+  cnt_cells <- matrix(format(counts_mat, trim = TRUE),
+                      nrow = n_cand_rows, ncol = n_rounds)
+  pct_cells <- matrix(.fmt_pct(pct_mat, digits),
+                      nrow = n_cand_rows, ncol = n_rounds)
+  elim_cells <- vapply(elim_round, function(e) {
     if (is.na(e)) "\u2014" else sprintf("R%d", e)
   }, character(1L))
+  num_cells  <- as.character(seq_len(n_cand_rows))
+  mark_cells <- .winner_mark(is_winner_flg)
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Column widths
-  num_w  <- max(2L, nchar(as.character(n_cand_rows)))
-  cand_w <- max(9L, max(nchar(cand_names)))                                  # "Candidate" = 9
-  cnt_w  <- max(c(nchar(round_labels), nchar(cnt_cells),
-                  nchar(active_cells), nchar(exhausted_cells), 4L))
-  pct_w  <- max(c(nchar(round_labels), nchar(pct_cells), 5L))
-  elim_w <- max(4L, max(nchar(elim_cells)))                                  # "Elim" = 4
-  win_w  <- 6L                                                               # "Winner" = 6
+  # Sections
+  header <- c("#", "Candidate", round_labels, "Elim", "Winner")
+  align  <- c("r", "l", rep("r", n_rounds), "l", "l")
+
+  counts_footer <- rbind(
+    c("", "Active",    format(active_row,    trim = TRUE), "", ""),
+    c("", "Exhausted", format(exhausted_row, trim = TRUE), "", "")
+  )
+  sections <- list(
+    table_section(
+      header  = header,
+      body    = cbind(num_cells, cand_names, cnt_cells, elim_cells, mark_cells),
+      align   = align,
+      footer  = counts_footer,
+      caption = "Vote counts by round"
+    ),
+    table_section(
+      header  = header,
+      body    = cbind(num_cells, cand_names, pct_cells, elim_cells, mark_cells),
+      align   = align,
+      caption = "Vote percentages by round"
+    )
+  )
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Format strings (counts table)
-  cnt_round_fmt <- paste(sprintf("%%%ds", rep(cnt_w, n_rounds)), collapse = "  ")
-  hdr_fmt_c <- sprintf(" %%%ds  %%-%ds  %s  %%-%ds  %%-%ds\n",
-                       num_w, cand_w, cnt_round_fmt, elim_w, win_w)
-  row_fmt_c <- sprintf(" %%%dd  %%-%ds  %s  %%-%ds  %%-%ds\n",
-                       num_w, cand_w, cnt_round_fmt, elim_w, win_w)
-  foot_fmt_c <- sprintf(" %%%ds  %%-%ds  %s\n",
-                        num_w, cand_w, cnt_round_fmt)
-
-  # Format strings (percentage table)
-  pct_round_fmt <- paste(sprintf("%%%ds", rep(pct_w, n_rounds)), collapse = "  ")
-  hdr_fmt_p <- sprintf(" %%%ds  %%-%ds  %s  %%-%ds  %%-%ds\n",
-                       num_w, cand_w, pct_round_fmt, elim_w, win_w)
-  row_fmt_p <- sprintf(" %%%dd  %%-%ds  %s  %%-%ds  %%-%ds\n",
-                       num_w, cand_w, pct_round_fmt, elim_w, win_w)
-  #-----------------------------------------------------------------------------
-
-  #-----------------------------------------------------------------------------
-  # Determine table width from a sample header (most accurate)
-  sample_hdr_c <- do.call(sprintf, c(list(hdr_fmt_c, "#", "Candidate"),
-                                     as.list(round_labels), list("Elim", "Winner")))
-  sample_hdr_p <- do.call(sprintf, c(list(hdr_fmt_p, "#", "Candidate"),
-                                     as.list(round_labels), list("Elim", "Winner")))
-  body_w      <- max(nchar(sample_hdr_c), nchar(sample_hdr_p)) - 1L          # strip trailing \n
-  table_width <- max(nchar(info_line) + 2, body_w)
-
-  header_line    <- strrep("\u2550", table_width)
-  separator_line <- strrep("\u2500", table_width)
-  #-----------------------------------------------------------------------------
-
-  #-----------------------------------------------------------------------------
-  # Header
-  cat("\n", header_line, "\n ", title, "\n", header_line, "\n",
-      info_line, "\n", separator_line, "\n", sep = "")
-  #-----------------------------------------------------------------------------
-
-  #-----------------------------------------------------------------------------
-  # Vote counts table
-  cat(" Vote counts by round\n", separator_line, "\n", sep = "")
-
-  cat(do.call(sprintf, c(list(hdr_fmt_c, "#", "Candidate"),
-                         as.list(round_labels), list("Elim", "Winner"))))
-  cat(separator_line, "\n", sep = "")
-
-  for (i in seq_len(n_cand_rows)) {
-    mark <- if (is_winner_flg[i]) "  X  " else ""
-    cat(do.call(sprintf, c(list(row_fmt_c, i, cand_names[i]),
-                           as.list(cnt_cells[i, ]),
-                           list(elim_cells[i], mark))))
-  }
-  cat(separator_line, "\n", sep = "")
-
-  cat(do.call(sprintf, c(list(foot_fmt_c, "", "Active"),
-                         as.list(active_cells))))
-  cat(do.call(sprintf, c(list(foot_fmt_c, "", "Exhausted"),
-                         as.list(exhausted_cells))))
-  #-----------------------------------------------------------------------------
-
-  #-----------------------------------------------------------------------------
-  # Vote percentages table
-  cat(separator_line, "\n", sep = "")
-  cat(" Vote percentages by round\n", separator_line, "\n", sep = "")
-
-  cat(do.call(sprintf, c(list(hdr_fmt_p, "#", "Candidate"),
-                         as.list(round_labels), list("Elim", "Winner"))))
-  cat(separator_line, "\n", sep = "")
-
-  for (i in seq_len(n_cand_rows)) {
-    mark <- if (is_winner_flg[i]) "  X  " else ""
-    cat(do.call(sprintf, c(list(row_fmt_p, i, cand_names[i]),
-                           as.list(pct_cells[i, ]),
-                           list(elim_cells[i], mark))))
-  }
-  cat(separator_line, "\n", sep = "")
-  #-----------------------------------------------------------------------------
-
-  #-----------------------------------------------------------------------------
-  # Winner announcement
-  cat("\nWinner(s): ", paste(x$winners, collapse = ", "), "\n\n", sep = "")
+  # Render
+  print_result_frame(
+    title    = title,
+    settings = settings,
+    sections = sections,
+    closing  = closing
+  )
   #-----------------------------------------------------------------------------
   invisible(NULL)
 }

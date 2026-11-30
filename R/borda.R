@@ -235,9 +235,13 @@ summary.borda_result <- function(object, digits = 1, ...) {
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Info line
-  info_line <- sprintf(" Voters: %d/%d valid  \u2502  Candidates: %d  \u2502  Type: %s  \u2502  Ties: %s",
-                       n_valid, n_total, n_cand, x$method$type, x$method$ties)
+  # Settings
+  settings <- list(
+    Voters     = sprintf("%d/%d valid", n_valid, n_total),
+    Candidates = n_cand,
+    Type       = x$method$type,
+    Ties       = x$method$ties
+  )
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
@@ -249,13 +253,13 @@ summary.borda_result <- function(object, digits = 1, ...) {
     rank        = rank_v,
     winners     = x$winners,
     title       = title,
-    info_line   = info_line,
+    settings    = settings,
     value_label = "Score",
     digits      = digits,
-    extras      = function() {
-      if (n_valid > 0L) {
-        cat(sprintf(" Score per voter (avg): %.2f\n", total_score / n_valid))
-      }
+    notes       = if (n_valid > 0L) {
+      sprintf(" Score per voter (avg): %.2f", total_score / n_valid)
+    } else {
+      character(0)
     }
   )
   #-----------------------------------------------------------------------------

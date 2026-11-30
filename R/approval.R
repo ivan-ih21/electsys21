@@ -418,9 +418,15 @@ summary.approval_result <- function(object, digits = 1, ...) {
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Info line
-  info_line <- sprintf(" Votes: %d/%d valid  \u2502  Candidates: %d  \u2502  Type: %s  \u2502  Rule: %s  \u2502  Threshold: %s  \u2502  Ties: %s",
-                       n_valid, n_total, n_cand, x$method$type, rule_chr, thr_chr, x$method$ties)
+  # Settings
+  settings <- list(
+    Votes      = sprintf("%d/%d valid", n_valid, n_total),
+    Candidates = n_cand,
+    Type       = x$method$type,
+    Rule       = rule_chr,
+    Threshold  = thr_chr,
+    Ties       = x$method$ties
+  )
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
@@ -432,12 +438,11 @@ summary.approval_result <- function(object, digits = 1, ...) {
     rank        = rank,
     winners     = x$winners,
     title       = title,
-    info_line   = info_line,
+    settings    = settings,
     value_label = "Votes",
     digits      = digits,
-    extras      = function() {
-      cat(sprintf(" Approvals per voter (avg): %.2f\n", total_approvals / n_valid))
-    }
+    notes       = sprintf(" Approvals per voter (avg): %.2f",
+                          total_approvals / n_valid)
   )
   #-----------------------------------------------------------------------------
 }
