@@ -1,7 +1,7 @@
 Package: electsys21
 Type: Package
 Title: Voting Methods for Ranked, Rated and Approval Ballots
-Version: 0.1.0
+Version: 0.1.0.9000
 Authors@R: 
     person("Ivan", "Iakimov", , "ivan.iakimov@ih21.org", role = c("aut", "cre"))
 Description: Implements a range of voting methods and electoral systems

@@ -617,85 +617,70 @@ summary.d21_minus_result <- function(object, digits = 1, ...) {
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Calculate dynamic width based on info line
-  info_line <- sprintf(" Votes: %d/%d valid  \u2502  Candidates: %d  \u2502  Plus votes: %d  \u2502  Minus votes: %d  \u2502  Minus prob: %.2f  \u2502  Type: %s  \u2502  Rule: %s  \u2502  Threshold: %s  \u2502  Ties: %s  \u2502  Overflow: %s",
-                       n_valid, n_total, n_cand, plus_votes, minus_votes, minus_prob,
-                       x$method$type, rule_chr, thr_chr, x$method$ties, x$method$overflow)
-  info_width <- nchar(info_line)
-
-  # Set table width to be at least 95 or wider to fit info line
-  table_width <- max(95, info_width + 2)
-
-  # Calculate dynamic column widths
-  candidate_width <- 20 + (table_width - 95)
-
-  # Header
-  cat("\n")
-  header_line <- strrep("\u2550", table_width)
-  cat(header_line, "\n", sep = "")
-  cat(" ", title, "\n", sep = "")
-  cat(header_line, "\n", sep = "")
-
-  # Info line
-  cat(info_line, "\n")
-
-  separator_line <- strrep("\u2500", table_width)
-  cat(separator_line, "\n", sep = "")
+  # Settings
+  settings <- list(
+    Votes         = sprintf("%d/%d valid", n_valid, n_total),
+    Candidates    = n_cand,
+    `Plus votes`  = plus_votes,
+    `Minus votes` = minus_votes,
+    `Minus prob`  = sprintf("%.2f", minus_prob),
+    Type          = x$method$type,
+    Rule          = rule_chr,
+    Threshold     = thr_chr,
+    Ties          = x$method$ties,
+    Overflow      = x$method$overflow
+  )
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Table header
-  header_fmt <- sprintf(" %%3s  %%-%ds  %%6s  %%-7s  %%6s  %%-7s  %%6s  %%-7s  %%4s  %%-9s\n", candidate_width)
-  cat(sprintf(header_fmt, "#", "Candidate",
-              "Plus", "Plus%", "Minus", "Minus%", "Total", "Total%",
-              "Rank", "Winner"))
-  cat(separator_line, "\n", sep = "")
+  # Table
+  body <- cbind(
+    as.character(seq_along(candidate)),
+    as.character(candidate),
+    .fmt_int(plus_vote),  .fmt_pct(plus_pct, digits),
+    .fmt_int(minus_vote), .fmt_pct(minus_pct, digits),
+    .fmt_int(total_vote), .fmt_pct(total_pct, digits),
+    .fmt_int(rank),
+    .winner_mark(is_winner)
+  )
+  footer <- c("", "TOTAL",
+              .fmt_int(total_plus),  .fmt_pct(sum(plus_pct), digits),
+              .fmt_int(total_minus), .fmt_pct(sum(minus_pct), digits),
+              .fmt_int(total_all),   .fmt_pct(sum(total_pct), digits),
+              "", "")
+  section <- table_section(
+    header = c("#", "Candidate", "Plus", "Plus%", "Minus", "Minus%",
+               "Total", "Total%", "Rank", "Winner"),
+    body   = body,
+    align  = c("r", "l", "r", "r", "r", "r", "r", "r", "r", "l"),
+    footer = matrix(footer, nrow = 1L)
+  )
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Table rows
-  row_fmt <- sprintf(" %%3d  %%-%ds  %%6d  %%-7s  %%6d  %%-7s  %%6d  %%-7s  %%4d  %%-9s\n", candidate_width)
-  plus_pct_chr <- paste0(format(round(plus_pct, digits), nsmall = digits), "%")
-  minus_pct_chr <- paste0(format(round(minus_pct, digits), nsmall = digits), "%")
-  total_pct_chr <- paste0(format(round(total_pct, digits), nsmall = digits), "%")
-  for (i in seq_along(candidate)) {
-    winner_mark <- if (is_winner[i]) "  X  " else ""
-    cat(sprintf(row_fmt, i, candidate[i],
-                plus_vote[i], plus_pct_chr[i],
-                minus_vote[i], minus_pct_chr[i],
-                total_vote[i], total_pct_chr[i],
-                rank[i], winner_mark))
-  }
-  cat(separator_line, "\n", sep = "")
-
-  # Total row
-  total_fmt <- sprintf("      %%-%ds  %%6d  %%-7s  %%6d  %%-7s  %%6d  %%-7s\n", candidate_width)
-  total_plus_pct <- paste0(format(round(sum(plus_pct), digits), nsmall = digits), "%")
-  total_minus_pct <- paste0(format(round(sum(minus_pct), digits), nsmall = digits), "%")
-  total_total_pct <- paste0(format(round(sum(total_pct), digits), nsmall = digits), "%")
-  cat(sprintf(total_fmt, "TOTAL",
-              total_plus, total_plus_pct,
-              total_minus, total_minus_pct,
-              total_all, total_total_pct))
-
   # Plus votes and minus votes per voter
+  notes <- character(0)
   if (n_valid > 0L && plus_votes > 0L) {
-    max_possible_plus <- n_valid * plus_votes
-    cat(sprintf(" Plus votes per voter (avg):  %.2f / %d (%.1f%%)\n",
-                total_plus / n_valid, plus_votes,
-                100 * total_plus / max_possible_plus))
+    notes <- c(notes, sprintf(" Plus votes per voter (avg):  %.2f / %d (%.1f%%)",
+                              total_plus / n_valid, plus_votes,
+                              100 * total_plus / (n_valid * plus_votes)))
   }
   if (n_valid > 0L && minus_votes > 0L) {
-    max_possible_minus <- n_valid * minus_votes
-    cat(sprintf(" Minus votes per voter (avg): %.2f / %d (%.1f%%)\n",
-                total_minus / n_valid, minus_votes,
-                100 * total_minus / max_possible_minus))
+    notes <- c(notes, sprintf(" Minus votes per voter (avg): %.2f / %d (%.1f%%)",
+                              total_minus / n_valid, minus_votes,
+                              100 * total_minus / (n_valid * minus_votes)))
   }
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Winner announcement
-  cat("\nWinner(s): ", paste(x$winners, collapse = ", "), "\n\n", sep = "")
+  # Render
+  print_result_frame(
+    title    = title,
+    settings = settings,
+    sections = list(section),
+    notes    = notes,
+    closing  = paste0("Winner(s): ", paste(x$winners, collapse = ", "))
+  )
   #-----------------------------------------------------------------------------
 }
 ################################################################################

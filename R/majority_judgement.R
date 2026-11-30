@@ -590,72 +590,43 @@ summary.majority_judgement_result <- function(object, digits = 1, ...) {
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Calculate dynamic width based on info line
-  info_line <- sprintf(
-    " Voters: %d/%d valid  \u2502  Candidates: %d  \u2502  Grades: %d  \u2502  Type: %s  \u2502  Median tie-break: %s  \u2502  Ties: %s",
-    n_valid, n_total, n_cand, K, x$method$type, x$method$median_tie_break, x$method$ties
+  # Settings
+  settings <- list(
+    Voters             = sprintf("%d/%d valid", n_valid, n_total),
+    Candidates         = n_cand,
+    Grades             = K,
+    Type               = x$method$type,
+    `Median tie-break` = x$method$median_tie_break,
+    Ties               = x$method$ties
   )
-  info_width <- nchar(info_line)
-
-  table_width <- max(74, info_width + 2)
-  candidate_width <- 20 + (table_width - 74)
-
-  # Header
-  cat("\n")
-  header_line <- strrep("\u2550", table_width)
-  cat(header_line, "\n", sep = "")
-  cat(" ", title, "\n", sep = "")
-  cat(header_line, "\n", sep = "")
-
-  # Info line
-  cat(info_line, "\n")
-
-  separator_line <- strrep("\u2500", table_width)
-  cat(separator_line, "\n", sep = "")
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Table header
-  header_fmt <- sprintf(
-    " %%3s  %%-%ds  %%7s  %%9s  %%9s  %%6s  %%-9s\n",
-    candidate_width
+  # Table
+  body <- cbind(
+    as.character(seq_along(candidate)),
+    as.character(candidate),
+    .fmt_int(med),
+    .fmt_pct(pb * 100, digits),
+    .fmt_pct(pw * 100, digits),
+    .fmt_int(rank_v),
+    .winner_mark(is_winner)
   )
-  cat(sprintf(header_fmt, "#", "Candidate", "Median", "% Above", "% Below",
-              "Rank", "Winner"))
-  cat(separator_line, "\n", sep = "")
-  #-----------------------------------------------------------------------------
-
-  #-----------------------------------------------------------------------------
-  # Table rows
-  row_fmt <- sprintf(
-    " %%3d  %%-%ds  %%7s  %%9s  %%9s  %%6d  %%-9s\n",
-    candidate_width
+  section <- table_section(
+    header = c("#", "Candidate", "Median", "% Above", "% Below", "Rank", "Winner"),
+    body   = body,
+    align  = c("r", "l", "r", "r", "r", "r", "l")
   )
-
-  format_pct <- function(p) {
-    if (is.na(p)) return("    NA")
-    paste0(format(round(p * 100, digits), nsmall = digits), "%")
-  }
-  format_med <- function(m) {
-    if (is.na(m)) "NA" else as.character(as.integer(m))
-  }
-
-  for (i in seq_along(candidate)) {
-    winner_mark <- if (is_winner[i]) "  X  " else ""
-    cat(sprintf(row_fmt, i,
-                as.character(candidate[i]),
-                format_med(med[i]),
-                format_pct(pb[i]),
-                format_pct(pw[i]),
-                rank_v[i],
-                winner_mark))
-  }
-  cat(separator_line, "\n", sep = "")
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Winner announcement
-  cat("\nWinner(s): ", paste(x$winners, collapse = ", "), "\n\n", sep = "")
+  # Render
+  print_result_frame(
+    title    = title,
+    settings = settings,
+    sections = list(section),
+    closing  = paste0("Winner(s): ", paste(x$winners, collapse = ", "))
+  )
   #-----------------------------------------------------------------------------
 }
 ################################################################################

@@ -220,9 +220,13 @@ summary.fptp_result <- function(object, digits = 1, ...) {
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Calculate dynamic width based on info line
-  info_line <- sprintf(" Votes: %d/%d valid  \u2502  Candidates: %d  \u2502  Type: %s  \u2502  Ties: %s",
-                       n_valid, n_total, n_cand, x$method$type, x$method$ties)
+  # Settings
+  settings <- list(
+    Votes      = sprintf("%d/%d valid", n_valid, n_total),
+    Candidates = n_cand,
+    Type       = x$method$type,
+    Ties       = x$method$ties
+  )
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
@@ -234,7 +238,7 @@ summary.fptp_result <- function(object, digits = 1, ...) {
     rank        = rank,
     winners     = x$winners,
     title       = title,
-    info_line   = info_line,
+    settings    = settings,
     value_label = "Votes",
     digits      = digits
   )

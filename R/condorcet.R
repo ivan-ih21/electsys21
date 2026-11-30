@@ -267,7 +267,6 @@ summary.condorcet_result <- function(object, digits = 1, ...) {
   losses    <- df$losses
   ties_v    <- df$ties
   rank_v    <- df$rank
-  status_v  <- df$status
   is_winner <- candidate %in% x$winners
   is_loser  <- candidate %in% x$losers
   #-----------------------------------------------------------------------------
@@ -280,61 +279,29 @@ summary.condorcet_result <- function(object, digits = 1, ...) {
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Calculate dynamic width based on info line
-  info_line <- sprintf(
-    " Voters: %d/%d valid  \u2502  Candidates: %d  \u2502  Type: %s  \u2502  Ties: %s",
-    n_valid, n_total, n_cand, x$method$type, x$method$ties
+  # Settings
+  settings <- list(
+    Voters     = sprintf("%d/%d valid", n_valid, n_total),
+    Candidates = n_cand,
+    Type       = x$method$type,
+    Ties       = x$method$ties
   )
-  info_width <- nchar(info_line)
-
-  table_width <- max(76, info_width + 2)
-  candidate_width <- 18 + (table_width - 76)
-
-  # Header
-  cat("\n")
-  header_line <- strrep("\u2550", table_width)
-  cat(header_line, "\n", sep = "")
-  cat(" ", title, "\n", sep = "")
-  cat(header_line, "\n", sep = "")
-
-  # Info line
-  cat(info_line, "\n")
-
-  separator_line <- strrep("\u2500", table_width)
-  cat(separator_line, "\n", sep = "")
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Table header
-  header_fmt <- sprintf(
-    " %%3s  %%-%ds  %%5s  %%6s  %%4s  %%4s  %%-8s\n",
-    candidate_width
+  # Table
+  status <- ifelse(is_winner, "winner X", ifelse(is_loser, "loser  -", ""))
+  body <- cbind(
+    as.character(seq_along(candidate)),
+    as.character(candidate),
+    .fmt_int(wins), .fmt_int(losses), .fmt_int(ties_v), .fmt_int(rank_v),
+    status
   )
-  cat(sprintf(header_fmt, "#", "Candidate", "Wins", "Losses", "Ties", "Rank", "Status"))
-  cat(separator_line, "\n", sep = "")
-  #-----------------------------------------------------------------------------
-
-  #-----------------------------------------------------------------------------
-  # Table rows
-  row_fmt <- sprintf(
-    " %%3d  %%-%ds  %%5d  %%6d  %%4d  %%4d  %%-8s\n",
-    candidate_width
+  section <- table_section(
+    header = c("#", "Candidate", "Wins", "Losses", "Ties", "Rank", "Status"),
+    body   = body,
+    align  = c("r", "l", "r", "r", "r", "r", "l")
   )
-
-  for (i in seq_along(candidate)) {
-    mark <- if (is_winner[i]) {
-      "winner X"
-    } else if (is_loser[i]) {
-      "loser  -"
-    } else {
-      ""
-    }
-    cat(sprintf(row_fmt, i,
-                as.character(candidate[i]),
-                wins[i], losses[i], ties_v[i],
-                rank_v[i], mark))
-  }
-  cat(separator_line, "\n", sep = "")
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
@@ -349,9 +316,17 @@ summary.condorcet_result <- function(object, digits = 1, ...) {
   } else {
     "no Condorcet loser"
   }
+  #-----------------------------------------------------------------------------
 
-  cat("\nCondorcet winner: ", winner_txt, "\n", sep = "")
-  cat(  "Condorcet loser : ", loser_txt,  "\n\n", sep = "")
+  #-----------------------------------------------------------------------------
+  # Render
+  print_result_frame(
+    title    = title,
+    settings = settings,
+    sections = list(section),
+    closing  = c(paste0("Condorcet winner: ", winner_txt),
+                 paste0("Condorcet loser : ", loser_txt))
+  )
   #-----------------------------------------------------------------------------
 }
 ################################################################################

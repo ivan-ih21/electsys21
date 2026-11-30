@@ -495,10 +495,17 @@ summary.d21_result <- function(object, digits = 1, ...) {
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
-  # Info line
-  info_line <- sprintf(" Votes: %d/%d valid  \u2502  Candidates: %d  \u2502  Plus votes: %d  \u2502  Type: %s  \u2502  Rule: %s  \u2502  Threshold: %s  \u2502  Ties: %s  \u2502  Overflow: %s",
-                       n_valid, n_total, n_cand, plus_votes,
-                       x$method$type, rule_chr, thr_chr, x$method$ties, x$method$overflow)
+  # Settings
+  settings <- list(
+    Votes        = sprintf("%d/%d valid", n_valid, n_total),
+    Candidates   = n_cand,
+    `Plus votes` = plus_votes,
+    Type         = x$method$type,
+    Rule         = rule_chr,
+    Threshold    = thr_chr,
+    Ties         = x$method$ties,
+    Overflow     = x$method$overflow
+  )
   #-----------------------------------------------------------------------------
 
   #-----------------------------------------------------------------------------
@@ -510,16 +517,15 @@ summary.d21_result <- function(object, digits = 1, ...) {
     rank        = rank,
     winners     = x$winners,
     title       = title,
-    info_line   = info_line,
+    settings    = settings,
     value_label = "Votes",
     digits      = digits,
-    extras      = function() {
-      if (n_valid > 0L && plus_votes > 0L) {
-        max_possible <- n_valid * plus_votes
-        cat(sprintf(" Approvals per voter (avg): %.2f / %d (%.1f%%)\n",
-                    total_approvals / n_valid, plus_votes,
-                    100 * total_approvals / max_possible))
-      }
+    notes       = if (n_valid > 0L && plus_votes > 0L) {
+      sprintf(" Approvals per voter (avg): %.2f / %d (%.1f%%)",
+              total_approvals / n_valid, plus_votes,
+              100 * total_approvals / (n_valid * plus_votes))
+    } else {
+      character(0)
     }
   )
   #-----------------------------------------------------------------------------
